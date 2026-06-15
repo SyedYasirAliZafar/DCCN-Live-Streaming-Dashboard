@@ -1,0 +1,425 @@
+/*
+ * FILE: public/css/analytics.css
+ * PURPOSE: Styles exclusively for the Analytics Dashboard overlay.
+ * This file only adds new classes — it does NOT modify any existing
+ * selectors from style.css, ensuring zero risk of breaking existing UI.
+ *
+ * DESIGN LANGUAGE: Inherits all CSS variables from style.css (:root).
+ * Adds a full-width slide-up panel below the broadcast/viewer main area.
+ */
+
+/* ─── Dashboard Panel ────────────────────────────────────── */
+.analytics-dashboard {
+  background: var(--bg-base);
+  border-top: 2px solid var(--accent-blue);
+  padding: 24px 28px 40px;
+  overflow-y: auto;
+  max-height: 90vh;
+  animation: slideUp 0.25s ease;
+}
+
+.analytics-dashboard.hidden {
+  display: none;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Dashboard Header ───────────────────────────────────── */
+.dash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dash-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash-icon { font-size: 1.2rem; }
+
+.dash-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+/* ─── Section Labels ─────────────────────────────────────── */
+.metric-section-label {
+  grid-column: 1 / -1;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent-blue);
+  padding: 6px 0 4px;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.getstat-tag {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  background: rgba(79,195,247,0.1);
+  color: var(--accent-blue);
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ─── Metrics Grid ───────────────────────────────────────── */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+/* ─── Metric Card ────────────────────────────────────────── */
+.metric-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.metric-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px;
+  height: 100%;
+  background: var(--accent-blue);
+  opacity: 0.4;
+}
+
+.metric-card.warn-card {
+  border-color: #f4c430;
+  background: rgba(244,196,48,0.06);
+}
+.metric-card.warn-card::before { background: #f4c430; opacity: 1; }
+
+.metric-card.crit-card {
+  border-color: var(--accent-live);
+  background: rgba(230,57,70,0.07);
+}
+.metric-card.crit-card::before { background: var(--accent-live); opacity: 1; }
+
+.metric-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.metric-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.metric-unit {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+.metric-note {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-family: var(--font-mono);
+}
+
+.codec-val {
+  font-size: 1rem;
+  color: var(--accent-blue);
+}
+
+.time-val {
+  font-size: 1.1rem;
+  color: var(--accent-green);
+}
+
+/* ─── Quality Score Card ─────────────────────────────────── */
+.quality-card {
+  grid-column: span 2;
+}
+
+.quality-score-display {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.quality-ring {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+}
+
+.quality-ring svg {
+  width: 80px;
+  height: 80px;
+}
+
+.quality-ring > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.quality-grade {
+  font-size: 1.4rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+}
+.quality-grade.excellent { color: var(--accent-green); }
+.quality-grade.good      { color: #7bc8a4; }
+.quality-grade.fair      { color: #f4c430; }
+.quality-grade.poor      { color: var(--accent-live); }
+
+/* ─── Signal Bars ────────────────────────────────────────── */
+.signal-card {
+  grid-column: span 1;
+}
+
+.signal-bars-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+  margin: 10px 0 6px;
+}
+
+.bar {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: var(--border);
+  transition: background 0.4s, height 0.3s;
+}
+
+/* Heights are set by bar class */
+.bar.b1 { height: 20%; }
+.bar.b2 { height: 40%; }
+.bar.b3 { height: 60%; }
+.bar.b4 { height: 80%; }
+.bar.b5 { height: 100%; }
+
+/* Active bar colors by signal level */
+.signal-bars-container.sig-excellent .bar.b1,
+.signal-bars-container.sig-excellent .bar.b2,
+.signal-bars-container.sig-excellent .bar.b3,
+.signal-bars-container.sig-excellent .bar.b4,
+.signal-bars-container.sig-excellent .bar.b5 { background: var(--accent-green); }
+
+.signal-bars-container.sig-good .bar.b1,
+.signal-bars-container.sig-good .bar.b2,
+.signal-bars-container.sig-good .bar.b3,
+.signal-bars-container.sig-good .bar.b4 { background: #7bc8a4; }
+.signal-bars-container.sig-good .bar.b5 { background: var(--border); }
+
+.signal-bars-container.sig-fair .bar.b1,
+.signal-bars-container.sig-fair .bar.b2,
+.signal-bars-container.sig-fair .bar.b3 { background: #f4c430; }
+.signal-bars-container.sig-fair .bar.b4,
+.signal-bars-container.sig-fair .bar.b5 { background: var(--border); }
+
+.signal-bars-container.sig-poor .bar.b1,
+.signal-bars-container.sig-poor .bar.b2 { background: #e08020; }
+.signal-bars-container.sig-poor .bar.b3,
+.signal-bars-container.sig-poor .bar.b4,
+.signal-bars-container.sig-poor .bar.b5 { background: var(--border); }
+
+.signal-bars-container.sig-verypoor .bar.b1 { background: var(--accent-live); }
+.signal-bars-container.sig-verypoor .bar.b2,
+.signal-bars-container.sig-verypoor .bar.b3,
+.signal-bars-container.sig-verypoor .bar.b4,
+.signal-bars-container.sig-verypoor .bar.b5 { background: var(--border); }
+
+.signal-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.signal-pct {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* ─── Charts Section ─────────────────────────────────────── */
+.charts-section {
+  margin-bottom: 32px;
+}
+
+.charts-header {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+.chart-title {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.chart-card canvas {
+  max-height: 120px;
+  width: 100% !important;
+}
+
+/* ─── Concepts Reference ─────────────────────────────────── */
+.concepts-reference {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+}
+
+.concepts-ref-title {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.concepts-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.concept-ref-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.concept-ref-item strong {
+  display: block;
+  color: var(--accent-blue);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  margin-bottom: 4px;
+}
+
+/* ─── Alert Banner ───────────────────────────────────────── */
+.alert-banner {
+  background: rgba(244,196,48,0.1);
+  border-bottom: 1px solid rgba(244,196,48,0.4);
+  padding: 8px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-height: 38px;
+}
+
+.alert-banner.hidden { display: none; }
+.alert-banner.has-crit {
+  background: rgba(230,57,70,0.1);
+  border-bottom-color: rgba(230,57,70,0.4);
+}
+
+.alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  background: rgba(244,196,48,0.15);
+  color: #f4c430;
+  padding: 2px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(244,196,48,0.3);
+  white-space: nowrap;
+}
+
+.alert-pill.crit {
+  background: rgba(230,57,70,0.15);
+  color: #ff8090;
+  border-color: rgba(230,57,70,0.3);
+}
+
+/* ─── Video HUD Overlay ──────────────────────────────────── */
+.video-hud {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  gap: 6px;
+  z-index: 10;
+}
+
+.video-hud span {
+  font-size: 0.68rem;
+  font-family: var(--font-mono);
+  background: rgba(0,0,0,0.65);
+  color: #e0e8ff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+
+.video-hud .hud-quality {
+  color: var(--accent-green);
+  font-weight: 700;
+}

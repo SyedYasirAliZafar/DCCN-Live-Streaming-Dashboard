@@ -1,0 +1,21 @@
+{
+  "name": "webrtc-live-streaming",
+  "version": "1.0.0",
+  "description": "Real-Time Live Video Streaming System Using WebRTC - DCCN Project",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "nodemon server/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2",
+    "cors": "^2.8.5",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "author": "DCCN Student Project",
+  "license": "MIT"
+}

@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    FILE: public/index.html  (MODIFIED — Analytics Dashboard Added)
+    CHANGES: Added dashboard panel inside both broadcast-view and viewer-view.
+    Dashboard contains: metric cards, signal bars, alert banners, Chart.js canvases.
+    Chart.js loaded from CDN. analytics.js loaded after app.js.
+  -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiveStream — DCCN WebRTC Project</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/analytics.css" />
+</head>
+<body>
+
+  <!-- ─── LOBBY VIEW ─────────────────────────────────────── -->
+  <div id="lobby-view" class="view active">
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-dot"></span>
+        <span>LiveStream</span>
+      </div>
+      <div class="header-tag">WebRTC · DCCN Project</div>
+    </header>
+
+    <main class="lobby-main">
+      <div class="hero">
+        <h1>Real-Time<br/><span class="accent">Live Video</span><br/>Streaming</h1>
+        <p class="hero-sub">Peer-to-peer video broadcasting powered by WebRTC.<br/>No server stores your video — it flows directly between browsers.</p>
+      </div>
+
+      <div class="lobby-cards">
+        <div class="card broadcaster-card">
+          <div class="card-icon">📡</div>
+          <h2>Go Live</h2>
+          <p>Share your webcam with multiple viewers in real time.</p>
+          <input type="text" id="broadcaster-name" placeholder="Your name" maxlength="30" />
+          <button class="btn btn-primary" onclick="startBroadcast()">Start Broadcasting</button>
+        </div>
+        <div class="card viewer-card">
+          <div class="card-icon">📺</div>
+          <h2>Watch a Stream</h2>
+          <p>Join a live room and watch in real time.</p>
+          <input type="text" id="viewer-name" placeholder="Your name" maxlength="30" />
+          <input type="text" id="room-id-input" placeholder="Room ID (e.g. A3F9B2)" maxlength="10" />
+          <button class="btn btn-secondary" onclick="joinStream()">Join Stream</button>
+          <div class="divider">or pick an active room below</div>
+          <div id="active-rooms-list" class="rooms-list">
+            <div class="rooms-placeholder">No active streams right now.</div>
+          </div>
+          <button class="btn btn-ghost" onclick="refreshRooms()">↻ Refresh Rooms</button>
+        </div>
+      </div>
+
+      <div class="concepts-panel">
+        <h3>Networking Concepts in This App</h3>
+        <div class="concepts-grid">
+          <div class="concept"><strong>WebRTC</strong> — P2P media via UDP</div>
+          <div class="concept"><strong>SDP</strong> — Session negotiation</div>
+          <div class="concept"><strong>ICE / STUN</strong> — NAT traversal</div>
+          <div class="concept"><strong>RTP/RTCP</strong> — Media transport</div>
+          <div class="concept"><strong>TCP/IP</strong> — Signaling channel</div>
+          <div class="concept"><strong>Socket.io</strong> — Real-time events</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ─── BROADCASTER VIEW ────────────────────────────────── -->
+  <div id="broadcast-view" class="view">
+    <header class="app-header">
+      <button class="btn btn-ghost btn-sm" onclick="goBack()">← Leave</button>
+      <div class="logo"><span class="logo-dot live"></span><span>LIVE</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="btn btn-ghost btn-sm" onclick="toggleDashboard('bc')">📊 Analytics</button>
+        <div id="bc-viewer-badge" class="viewer-badge">0 viewers</div>
+      </div>
+    </header>
+
+    <!-- Alert Banner (warnings appear here) -->
+    <div id="bc-alert-banner" class="alert-banner hidden"></div>
+
+    <main class="broadcast-main">
+      <div class="video-panel">
+        <div class="video-wrapper local-wrapper">
+          <video id="local-video" autoplay muted playsinline></video>
+          <div class="video-label">Your Camera</div>
+          <div class="live-pill">● LIVE</div>
+          <!-- Overlay HUD on video -->
+          <div class="video-hud" id="bc-video-hud">
+            <span id="bc-hud-fps">-- fps</span>
+            <span id="bc-hud-bitrate">-- kbps</span>
+            <span id="bc-hud-quality" class="hud-quality">--</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="broadcast-sidebar">
+        <div class="room-info-box">
+          <div class="room-info-label">Room ID</div>
+          <div id="bc-room-id" class="room-id-display">—</div>
+          <button class="btn btn-ghost btn-sm" onclick="copyRoomId()">Copy ID</button>
+        </div>
+
+        <div class="status-box">
+          <div class="status-row"><span>Status</span><span id="bc-status" class="status-val connected">Waiting...</span></div>
+          <div class="status-row"><span>Viewers</span><span id="bc-viewer-count" class="status-val">0</span></div>
+          <div class="status-row"><span>Duration</span><span id="bc-duration" class="status-val">00:00:00</span></div>
+          <div class="status-row"><span>Protocol</span><span class="status-val tag-blue">WebRTC / UDP</span></div>
+          <div class="status-row"><span>Signaling</span><span class="status-val tag-blue">Socket.io / TCP</span></div>
+        </div>
+
+        <div class="viewers-box">
+          <div class="viewers-label">Connected Viewers</div>
+          <div id="viewers-list" class="viewers-list">
+            <div class="empty-viewers">No viewers yet</div>
+          </div>
+        </div>
+
+        <div class="controls-box">
+          <button class="btn btn-danger btn-full" onclick="endBroadcast()">End Stream</button>
+        </div>
+
+        <div class="network-stats-box">
+          <div class="stats-label">WebRTC Network Info</div>
+          <div id="network-stats" class="stats-content">
+            <div>ICE State: <span id="ice-state">—</span></div>
+            <div>Connection: <span id="conn-state">—</span></div>
+            <div>STUN Server: <span class="tag-blue">stun.l.google.com</span></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ═══════════════════════════════════════════════════════
+         ANALYTICS DASHBOARD — BROADCASTER
+         Toggled by "📊 Analytics" button in header.
+         Contains: metric cards grid + live Chart.js charts.
+    ════════════════════════════════════════════════════════ -->
+    <div id="bc-dashboard" class="analytics-dashboard hidden">
+
+      <div class="dash-header">
+        <div class="dash-title">
+          <span class="dash-icon">📊</span>
+          Network &amp; Stream Analytics Dashboard
+          <span class="dash-subtitle">— Broadcaster View · getStats() API · Updated every 1s</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="toggleDashboard('bc')">✕ Close</button>
+      </div>
+
+      <!-- ── Metric Cards Grid ────────────────────────────── -->
+      <div class="metrics-grid">
+
+        <!-- VIDEO METRICS -->
+        <div class="metric-section-label">📹 Video Metrics
+          <span class="getstat-tag">getStats() → outbound-rtp</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Bitrate</div>
+          <div class="metric-value" id="bc-bitrate">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">bytesSent delta × 8 / interval</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">FPS</div>
+          <div class="metric-value" id="bc-fps">—</div>
+          <div class="metric-unit">frames/sec</div>
+          <div class="metric-note">framesSent delta / interval</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Resolution</div>
+          <div class="metric-value" id="bc-resolution">—</div>
+          <div class="metric-unit">pixels</div>
+          <div class="metric-note">frameWidth × frameHeight</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Codec</div>
+          <div class="metric-value codec-val" id="bc-codec">—</div>
+          <div class="metric-unit">encoder</div>
+          <div class="metric-note">codec.mimeType from stats</div>
+        </div>
+
+        <div class="metric-card quality-card" id="bc-quality-card">
+          <div class="metric-label">Picture Quality Score</div>
+          <div class="quality-score-display">
+            <div class="quality-ring" id="bc-quality-ring">
+              <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="32" fill="none" stroke="#1c2233" stroke-width="8"/><circle id="bc-quality-circle" cx="40" cy="40" r="32" fill="none" stroke="#43d9ad" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201" transform="rotate(-90 40 40)"/></svg>
+              <span id="bc-quality-score">—</span>
+            </div>
+            <div class="quality-grade" id="bc-quality-grade">—</div>
+          </div>
+          <div class="metric-note">40% Bitrate + 30% FPS + 20% PacketLoss + 10% Jitter</div>
+        </div>
+
+        <!-- NETWORK METRICS -->
+        <div class="metric-section-label">🌐 Network Metrics
+          <span class="getstat-tag">getStats() → candidate-pair, inbound-rtp</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Packet Loss</div>
+          <div class="metric-value" id="bc-packet-loss">—</div>
+          <div class="metric-unit">%</div>
+          <div class="metric-note">packetsLost / packetsSent</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">RTT / Latency</div>
+          <div class="metric-value" id="bc-rtt">—</div>
+          <div class="metric-unit">ms</div>
+          <div class="metric-note">currentRoundTripTime × 1000</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Jitter</div>
+          <div class="metric-value" id="bc-jitter">—</div>
+          <div class="metric-unit">ms</div>
+          <div class="metric-note">jitter × 1000 (inbound-rtp)</div>
+        </div>
+
+        <div class="metric-card signal-card">
+          <div class="metric-label">Signal Quality</div>
+          <div class="signal-bars-container" id="bc-signal-bars">
+            <div class="bar b1"></div><div class="bar b2"></div>
+            <div class="bar b3"></div><div class="bar b4"></div><div class="bar b5"></div>
+          </div>
+          <div class="signal-label" id="bc-signal-label">—</div>
+          <div class="signal-pct" id="bc-signal-pct">—%</div>
+          <div class="metric-note">RTT + PacketLoss + Jitter composite</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Avail. Out Bitrate</div>
+          <div class="metric-value" id="bc-avail-out">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">availableOutgoingBitrate</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Avail. In Bitrate</div>
+          <div class="metric-value" id="bc-avail-in">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">availableIncomingBitrate</div>
+        </div>
+
+        <!-- STREAM METRICS -->
+        <div class="metric-section-label">📡 Stream Metrics
+          <span class="getstat-tag">getStats() → outbound-rtp + app state</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Connected Viewers</div>
+          <div class="metric-value" id="bc-dash-viewers">—</div>
+          <div class="metric-unit">peers</div>
+          <div class="metric-note">Active RTCPeerConnections</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Stream Duration</div>
+          <div class="metric-value time-val" id="bc-dash-duration">—</div>
+          <div class="metric-unit">hh:mm:ss</div>
+          <div class="metric-note">Since broadcast started</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Total Data Sent</div>
+          <div class="metric-value" id="bc-total-bytes">—</div>
+          <div class="metric-unit">MB</div>
+          <div class="metric-note">bytesSent cumulative</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Upload Rate</div>
+          <div class="metric-value" id="bc-upload-rate">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">bytesSent per second × 8</div>
+        </div>
+
+      </div><!-- /metrics-grid -->
+
+      <!-- ── Live Charts ──────────────────────────────────── -->
+      <div class="charts-section">
+        <div class="charts-header">📈 Live Charts — 60-second rolling window</div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">Bitrate (Kbps)</div>
+            <canvas id="bc-chart-bitrate"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">FPS</div>
+            <canvas id="bc-chart-fps"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Packet Loss (%)</div>
+            <canvas id="bc-chart-loss"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Latency / RTT (ms)</div>
+            <canvas id="bc-chart-rtt"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Quality Score (0–100)</div>
+            <canvas id="bc-chart-quality"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Available Bitrate (Kbps)</div>
+            <canvas id="bc-chart-avail"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── DCCN Concepts Reference ──────────────────────── -->
+      <div class="concepts-reference">
+        <div class="concepts-ref-title">📚 DCCN Concepts — What Each Metric Means</div>
+        <div class="concepts-ref-grid">
+          <div class="concept-ref-item">
+            <strong>Bitrate (bytesSent)</strong>
+            Data transmission rate. Low bitrate → low video quality. WebRTC target: 500Kbps–4Mbps for HD.
+          </div>
+          <div class="concept-ref-item">
+            <strong>FPS (framesSent)</strong>
+            Temporal resolution of video. Below 20fps: motion becomes choppy. RTP timestamps track timing.
+          </div>
+          <div class="concept-ref-item">
+            <strong>Packet Loss (packetsLost)</strong>
+            UDP packets dropped in transit. >5% causes visible artifacts. RTCP sends Receiver Reports with loss stats.
+          </div>
+          <div class="concept-ref-item">
+            <strong>RTT (currentRoundTripTime)</strong>
+            Round-Trip Time via RTCP STUN. Measures network latency. >250ms causes noticeable delay in interaction.
+          </div>
+          <div class="concept-ref-item">
+            <strong>Jitter (jitter)</strong>
+            Variation in packet arrival times. High jitter → buffer overflow → video freezes. Measured by RTP receiver.
+          </div>
+          <div class="concept-ref-item">
+            <strong>Available Bitrate</strong>
+            WebRTC's bandwidth estimate (Google Congestion Control). Used for adaptive bitrate adjustment.
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /bc-dashboard -->
+  </div><!-- /broadcast-view -->
+
+  <!-- ─── VIEWER VIEW ──────────────────────────────────────── -->
+  <div id="viewer-view" class="view">
+    <header class="app-header">
+      <button class="btn btn-ghost btn-sm" onclick="goBack()">← Leave</button>
+      <div class="logo"><span class="logo-dot"></span><span>LiveStream</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="btn btn-ghost btn-sm" onclick="toggleDashboard('vw')">📊 Analytics</button>
+        <div id="vw-viewer-badge" class="viewer-badge">0 viewers</div>
+      </div>
+    </header>
+
+    <!-- Alert Banner -->
+    <div id="vw-alert-banner" class="alert-banner hidden"></div>
+
+    <main class="viewer-main">
+      <div class="video-panel full-video-panel">
+        <div class="video-wrapper remote-wrapper">
+          <video id="remote-video" autoplay playsinline></video>
+          <div id="stream-placeholder" class="stream-placeholder">
+            <div class="spinner"></div>
+            <p>Connecting to stream…</p>
+          </div>
+          <div class="video-label" id="stream-label">Live Stream</div>
+          <!-- Viewer HUD -->
+          <div class="video-hud" id="vw-video-hud">
+            <span id="vw-hud-fps">-- fps</span>
+            <span id="vw-hud-bitrate">-- kbps</span>
+            <span id="vw-hud-quality" class="hud-quality">--</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="viewer-sidebar">
+        <div class="status-box">
+          <div class="status-row"><span>Room</span><span id="vw-room-id" class="status-val">—</span></div>
+          <div class="status-row"><span>Broadcaster</span><span id="vw-broadcaster" class="status-val">—</span></div>
+          <div class="status-row"><span>Status</span><span id="vw-status" class="status-val">Connecting…</span></div>
+          <div class="status-row"><span>Viewers</span><span id="vw-viewer-count" class="status-val">—</span></div>
+          <div class="status-row"><span>Duration</span><span id="vw-duration" class="status-val">00:00:00</span></div>
+        </div>
+
+        <div class="network-stats-box">
+          <div class="stats-label">Network Statistics</div>
+          <div id="vw-network-stats" class="stats-content">
+            <div>ICE State: <span id="vw-ice-state">—</span></div>
+            <div>Protocol: <span class="tag-blue">WebRTC / RTP over UDP</span></div>
+            <div>Signaling: <span class="tag-blue">Socket.io / TCP</span></div>
+            <div>STUN: <span class="tag-blue">stun.l.google.com</span></div>
+          </div>
+        </div>
+
+        <div class="concepts-mini-box">
+          <div class="stats-label">How This Works</div>
+          <ol class="how-it-works">
+            <li>Server exchanges SDP offer/answer (TCP)</li>
+            <li>ICE candidates gathered via STUN (UDP)</li>
+            <li>Direct P2P connection established</li>
+            <li>Video flows via RTP over UDP</li>
+            <li>RTCP monitors quality in background</li>
+          </ol>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ═══════════════════════════════════════════════════════
+         ANALYTICS DASHBOARD — VIEWER
+         Mirror of broadcaster's dashboard using inbound-rtp stats.
+    ════════════════════════════════════════════════════════ -->
+    <div id="vw-dashboard" class="analytics-dashboard hidden">
+
+      <div class="dash-header">
+        <div class="dash-title">
+          <span class="dash-icon">📊</span>
+          Network &amp; Stream Analytics Dashboard
+          <span class="dash-subtitle">— Viewer View · getStats() API · Updated every 1s</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="toggleDashboard('vw')">✕ Close</button>
+      </div>
+
+      <div class="metrics-grid">
+
+        <div class="metric-section-label">📹 Video Metrics
+          <span class="getstat-tag">getStats() → inbound-rtp</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Bitrate</div>
+          <div class="metric-value" id="vw-bitrate">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">bytesReceived delta × 8 / interval</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">FPS</div>
+          <div class="metric-value" id="vw-fps">—</div>
+          <div class="metric-unit">frames/sec</div>
+          <div class="metric-note">framesDecoded delta / interval</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Resolution</div>
+          <div class="metric-value" id="vw-resolution">—</div>
+          <div class="metric-unit">pixels</div>
+          <div class="metric-note">frameWidth × frameHeight</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Codec</div>
+          <div class="metric-value codec-val" id="vw-codec">—</div>
+          <div class="metric-unit">decoder</div>
+          <div class="metric-note">codec.mimeType from stats</div>
+        </div>
+
+        <div class="metric-card quality-card" id="vw-quality-card">
+          <div class="metric-label">Picture Quality Score</div>
+          <div class="quality-score-display">
+            <div class="quality-ring">
+              <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="32" fill="none" stroke="#1c2233" stroke-width="8"/><circle id="vw-quality-circle" cx="40" cy="40" r="32" fill="none" stroke="#43d9ad" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201" transform="rotate(-90 40 40)"/></svg>
+              <span id="vw-quality-score">—</span>
+            </div>
+            <div class="quality-grade" id="vw-quality-grade">—</div>
+          </div>
+          <div class="metric-note">40% Bitrate + 30% FPS + 20% PacketLoss + 10% Jitter</div>
+        </div>
+
+        <div class="metric-section-label">🌐 Network Metrics
+          <span class="getstat-tag">getStats() → candidate-pair, inbound-rtp</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Packet Loss</div>
+          <div class="metric-value" id="vw-packet-loss">—</div>
+          <div class="metric-unit">%</div>
+          <div class="metric-note">packetsLost / packetsReceived</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">RTT / Latency</div>
+          <div class="metric-value" id="vw-rtt">—</div>
+          <div class="metric-unit">ms</div>
+          <div class="metric-note">currentRoundTripTime × 1000</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Jitter</div>
+          <div class="metric-value" id="vw-jitter">—</div>
+          <div class="metric-unit">ms</div>
+          <div class="metric-note">jitter × 1000 (inbound-rtp)</div>
+        </div>
+
+        <div class="metric-card signal-card">
+          <div class="metric-label">Signal Quality</div>
+          <div class="signal-bars-container" id="vw-signal-bars">
+            <div class="bar b1"></div><div class="bar b2"></div>
+            <div class="bar b3"></div><div class="bar b4"></div><div class="bar b5"></div>
+          </div>
+          <div class="signal-label" id="vw-signal-label">—</div>
+          <div class="signal-pct" id="vw-signal-pct">—%</div>
+          <div class="metric-note">RTT + PacketLoss + Jitter composite</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Avail. In Bitrate</div>
+          <div class="metric-value" id="vw-avail-in">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">availableIncomingBitrate</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Download Rate</div>
+          <div class="metric-value" id="vw-download-rate">—</div>
+          <div class="metric-unit">Kbps</div>
+          <div class="metric-note">bytesReceived per second × 8</div>
+        </div>
+
+        <div class="metric-section-label">📡 Stream Metrics
+          <span class="getstat-tag">getStats() → inbound-rtp + app state</span>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Stream Duration</div>
+          <div class="metric-value time-val" id="vw-dash-duration">—</div>
+          <div class="metric-unit">hh:mm:ss</div>
+          <div class="metric-note">Since joined stream</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Total Data Received</div>
+          <div class="metric-value" id="vw-total-bytes">—</div>
+          <div class="metric-unit">MB</div>
+          <div class="metric-note">bytesReceived cumulative</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Frames Decoded</div>
+          <div class="metric-value" id="vw-frames-decoded">—</div>
+          <div class="metric-unit">total</div>
+          <div class="metric-note">framesDecoded cumulative</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Frames Dropped</div>
+          <div class="metric-value" id="vw-frames-dropped">—</div>
+          <div class="metric-unit">total</div>
+          <div class="metric-note">framesDropped — decode backlog</div>
+        </div>
+
+      </div><!-- /metrics-grid -->
+
+      <div class="charts-section">
+        <div class="charts-header">📈 Live Charts — 60-second rolling window</div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">Bitrate Received (Kbps)</div>
+            <canvas id="vw-chart-bitrate"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">FPS Decoded</div>
+            <canvas id="vw-chart-fps"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Packet Loss (%)</div>
+            <canvas id="vw-chart-loss"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Latency / RTT (ms)</div>
+            <canvas id="vw-chart-rtt"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Quality Score (0–100)</div>
+            <canvas id="vw-chart-quality"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Jitter (ms)</div>
+            <canvas id="vw-chart-jitter"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="concepts-reference">
+        <div class="concepts-ref-title">📚 DCCN Concepts — Viewer-side Statistics</div>
+        <div class="concepts-ref-grid">
+          <div class="concept-ref-item">
+            <strong>bytesReceived</strong>
+            Total bytes received over the RTP connection. Used to calculate incoming bitrate.
+          </div>
+          <div class="concept-ref-item">
+            <strong>framesDecoded</strong>
+            Number of video frames successfully decoded. Delta gives current FPS.
+          </div>
+          <div class="concept-ref-item">
+            <strong>packetsLost</strong>
+            RTP sequence number gaps detected by receiver. Reported back via RTCP Receiver Reports.
+          </div>
+          <div class="concept-ref-item">
+            <strong>jitter</strong>
+            RTP arrival time variance in seconds. WebRTC uses a jitter buffer to smooth playback.
+          </div>
+          <div class="concept-ref-item">
+            <strong>currentRoundTripTime</strong>
+            Measured via RTCP SR/RR exchange. Represents one-way latency ÷ 2 approximation.
+          </div>
+          <div class="concept-ref-item">
+            <strong>framesDropped</strong>
+            Frames the decoder discarded (too slow to decode). Indicates CPU or network bottleneck.
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /vw-dashboard -->
+  </div><!-- /viewer-view -->
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Chart.js — loaded from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Socket.io client library -->
+  <script src="/socket.io/socket.io.js"></script>
+  <!-- Original app logic (unchanged) -->
+  <script src="js/app.js"></script>
+  <!-- NEW: Analytics engine — loaded after app.js -->
+  <script src="js/analytics.js"></script>
+</body>
+</html>
